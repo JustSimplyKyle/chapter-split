@@ -1,0 +1,25 @@
+file = {
+    SOI ~
+    (blank_line ~ NEWLINE)* ~
+    header ~
+    (NEWLINE ~ body_line)* ~
+    NEWLINE? ~
+    EOI
+}
+
+header = { ";FFMETADATA" ~ ASCII_DIGIT+ ~ horizontal_ws* }
+
+body_line     = _{ comment | section_header | entry | blank_line }
+horizontal_ws = _{ " " | "\t" }
+blank_line    = _{ horizontal_ws* ~ &(NEWLINE | EOI) }
+
+comment = @{ horizontal_ws* ~ (";" | "#") ~ (!NEWLINE ~ ANY)* }
+
+section_header = { "[" ~ section_name ~ "]" ~ horizontal_ws* ~ &(NEWLINE | EOI) }
+section_name   = @{ (!("]" | NEWLINE) ~ ANY)+ }
+
+entry = { key ~ "=" ~ value }
+key   = @{ (escaped_char | !("=" | NEWLINE) ~ ANY)+ }
+value = @{ (escaped_char | !NEWLINE ~ ANY)* }
+
+escaped_char = @{ "\\" ~ (NEWLINE | ANY) }
