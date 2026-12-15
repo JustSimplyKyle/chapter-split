@@ -7,6 +7,7 @@ use ffmpeg_sidecar::command::FfmpegCommand;
 
 use crate::ffmetadata::{FFmetadata, FFmetadataParseError};
 use crate::fuzzy::SongName;
+use crate::probe::{MediaProbe, parse_ffmpeg_stderr};
 
 error_set::error_set! {
     VideoError := {
@@ -83,16 +84,25 @@ pub struct ChapterMarker {
 pub struct Video {
     path: PathBuf,
     chapters: Vec<ChapterMarker>,
+    probe: Option<MediaProbe>,
 }
 
 impl Video {
     pub fn new(path: PathBuf) -> Result<Self, VideoError> {
-        let chapters = Self::get_ffmetadata(&path)?;
-        Ok(Self { path, chapters })
+        let (chapters, probe) = Self::get_ffmetadata_and_probe(&path)?;
+        Ok(Self {
+            path,
+            chapters,
+            probe: Some(probe),
+        })
     }
 
     pub fn from_chapters(path: PathBuf, chapters: Vec<ChapterMarker>) -> Self {
-        Self { path, chapters }
+        Self {
+            path,
+            chapters,
+            probe: None,
+        }
     }
 
     pub fn path(&self) -> &Path {
@@ -103,15 +113,19 @@ impl Video {
         &self.chapters
     }
 
+    pub fn probe(&self) -> Option<&MediaProbe> {
+        self.probe.as_ref()
+    }
+
     pub fn into_parts(self) -> (PathBuf, Vec<ChapterMarker>) {
         (self.path, self.chapters)
     }
 
-    fn get_ffmetadata(path: &Path) -> Result<Vec<ChapterMarker>, VideoError> {
+    fn get_ffmetadata_and_probe(path: &Path) -> Result<(Vec<ChapterMarker>, MediaProbe), VideoError> {
         let mut command = FfmpegCommand::new();
         command
             .hide_banner()
-            .args(["-loglevel", "error"])
+            .args(["-loglevel", "level+info"])
             .input(path)
             .args(["-f", "ffmetadata", "-"]);
 
@@ -131,13 +145,14 @@ impl Video {
             });
         }
 
+        let probe = parse_ffmpeg_stderr(&output.stderr);
         let ffmetadata =
             String::from_utf8(output.stdout).map_err(|source| VideoError::InvalidUtf8 {
                 path: path.to_path_buf(),
                 source,
             })?;
 
-        Ok(FFmetadata::from_str(&ffmetadata)?.0)
+        Ok((FFmetadata::from_str(&ffmetadata)?.0, probe))
     }
 }
 

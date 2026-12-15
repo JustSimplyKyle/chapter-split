@@ -1,0 +1,16 @@
+file = {
+    SOI ~
+    "\u{feff}"? ~
+    (blank_line ~ NEWLINE)* ~
+    (block ~ ((NEWLINE ~ blank_line)+ ~ NEWLINE ~ block)*)? ~
+    (NEWLINE ~ blank_line)* ~
+    EOI
+}
+
+block         = { index ~ horizontal_ws* ~ NEWLINE ~ timing ~ horizontal_ws* ~ (NEWLINE ~ text_line)* }
+index         = @{ ASCII_DIGIT+ }
+timing        = { time ~ horizontal_ws* ~ "-->" ~ horizontal_ws* ~ time }
+time          = @{ ASCII_DIGIT+ ~ ":" ~ ASCII_DIGIT{2} ~ ":" ~ ASCII_DIGIT{2} ~ ("," | ".") ~ ASCII_DIGIT{1,3} }
+text_line     = @{ horizontal_ws* ~ !NEWLINE ~ (!NEWLINE ~ ANY)+ }
+horizontal_ws = _{ " " | "\t" }
+blank_line    = _{ horizontal_ws* ~ &(NEWLINE | EOI) }
